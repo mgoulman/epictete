@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 type Theme = "dark" | "light" | "system";
 
@@ -18,34 +18,30 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-// Safe way to check if mounted without setState in effect
-function useIsMounted() {
-  return useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
-}
-
 export function ThemeProvider({
   children,
   defaultTheme = "system",
   storageKey = "epictete-theme",
 }: ThemeProviderProps) {
-  const mounted = useIsMounted();
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      return (localStorage.getItem(storageKey) as Theme) || defaultTheme;
-    }
-    return defaultTheme;
-  });
+  // Always start from the default so the server-rendered HTML and the first
+  // client render match (localStorage is read in an effect, after mount).
+  // Rendering {children} unconditionally is what lets the whole site be
+  // server-rendered — the actual theme class is set pre-paint by the inline
+  // script in the <head> (see app/layout.tsx), so there's no flash.
+  const [theme, setThemeState] = useState<Theme>(defaultTheme);
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">("dark");
 
+  // On mount, adopt the persisted theme (localStorage is client-only).
   useEffect(() => {
-    if (!mounted) return;
+    const stored = localStorage.getItem(storageKey) as Theme | null;
+    if (stored === "dark" || stored === "light" || stored === "system") {
+      setThemeState(stored);
+    }
+  }, [storageKey]);
 
+  useEffect(() => {
     const root = document.documentElement;
-    
+
     const applyTheme = (isDark: boolean) => {
       root.classList.remove("light", "dark");
       root.classList.add(isDark ? "dark" : "light");
@@ -65,32 +61,12 @@ export function ThemeProvider({
     } else {
       applyTheme(theme === "dark");
     }
-  }, [theme, mounted]);
+  }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
     localStorage.setItem(storageKey, newTheme);
   };
-
-  // Prevent flash of wrong theme
-  if (!mounted) {
-    return (
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            (function() {
-              const storageKey = "${storageKey}";
-              const stored = localStorage.getItem(storageKey);
-              const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-              const theme = stored || "${defaultTheme}";
-              const isDark = theme === "dark" || (theme === "system" && prefersDark);
-              document.documentElement.classList.add(isDark ? "dark" : "light");
-            })();
-          `,
-        }}
-      />
-    );
-  }
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
