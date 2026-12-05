@@ -5,6 +5,11 @@ import { motion } from "framer-motion";
 import { Star, UtensilsCrossed, Leaf, Fish, Flame, Milk, Beef, Heart } from "lucide-react";
 import { MenuItem as MenuItemType, MenuTag } from "@/lib/menu-types";
 
+// Tiny neutral (deep-olive) blurred placeholder so cards show an instant preview
+// and fade in, instead of a grey box that pops when the image arrives.
+const BLUR_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR42mPQ0lPBihgGUgIA0dAXQUipIOkAAAAASUVORK5CYII=";
+
 // Elegant tag icons
 const TAG_ICONS: Record<MenuTag, React.ReactNode> = {
   vegetarian: <Leaf className="w-3 h-3" />,
@@ -21,9 +26,11 @@ interface MenuItemProps {
   item: MenuItemType;
   index: number;
   onClick: () => void;
+  // Above-the-fold cards load eagerly with high priority; the rest stay lazy.
+  priority?: boolean;
 }
 
-export function MenuItem({ item, index, onClick }: MenuItemProps) {
+export function MenuItem({ item, index, onClick, priority = false }: MenuItemProps) {
   const hasImage = item.image && item.image !== "";
 
   return (
@@ -51,6 +58,11 @@ export function MenuItem({ item, index, onClick }: MenuItemProps) {
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            placeholder="blur"
+            blurDataURL={BLUR_DATA_URL}
+            priority={priority}
+            loading={priority ? undefined : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
           />
 
           {/* Signature Badge */}

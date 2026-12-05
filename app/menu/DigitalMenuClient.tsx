@@ -109,21 +109,31 @@ function transformDBItem(dbItem: DBMenuItem): MenuItem {
   };
 }
 
-export function DigitalMenuClient() {
+interface DigitalMenuClientProps {
+  // Seeded by the server (page.tsx) so the menu — and its image URLs — are in
+  // the initial HTML, instead of waiting on a client-side fetch after
+  // hydration. Falls back to fetching if absent (e.g. the server query failed).
+  initialCategories?: DBMenuCategory[];
+  initialItems?: DBMenuItem[];
+}
+
+export function DigitalMenuClient({ initialCategories, initialItems }: DigitalMenuClientProps = {}) {
+  const hasInitial = !!(initialCategories && initialCategories.length);
   const [, setActiveCategory] = useState<MenuCategory | null>("antipasti");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTags] = useState<MenuTag[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [dbCategories, setDbCategories] = useState<DBMenuCategory[]>([]);
-  const [dbMenuItems, setDbMenuItems] = useState<MenuItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [dbCategories, setDbCategories] = useState<DBMenuCategory[]>(initialCategories ?? []);
+  const [dbMenuItems, setDbMenuItems] = useState<MenuItem[]>(() => (initialItems ?? []).map(transformDBItem));
+  const [isLoading, setIsLoading] = useState(!hasInitial);
 
-  // Fetch categories and items from Supabase
+  // Fetch from Supabase only when the server didn't seed the data (fallback path).
   useEffect(() => {
+    if (hasInitial) return;
     async function fetchData() {
       setIsLoading(true);
-      
+
       const [categoriesRes, itemsRes] = await Promise.all([
         supabase
           .from('menu_categories')
@@ -135,19 +145,19 @@ export function DigitalMenuClient() {
           .eq('is_available', true)
           .order('sort_order')
       ]);
-      
+
       if (categoriesRes.data && !categoriesRes.error) {
         setDbCategories(categoriesRes.data);
       }
-      
+
       if (itemsRes.data && !itemsRes.error) {
         setDbMenuItems(itemsRes.data.map(transformDBItem));
       }
-      
+
       setIsLoading(false);
     }
     fetchData();
-  }, []);
+  }, [hasInitial]);
 
   // Merge DB categories with static fallback (exclude brunch-extras from main list)
   // Reorder: move unavailable time-based categories (brunch/breakfast) to bottom
@@ -392,28 +402,34 @@ export function DigitalMenuClient() {
           </motion.div>
         ) : (
           <div className="space-y-16">
-            {categories.map((category) => {
-              const items = itemsByCategory.get(category.id);
-              if (!items) return null;
-              
-              // Find the corresponding DB category for availability info
-              const dbCategory = dbCategories.find(c => c.id === category.id);
-              
-              // Pass extras to brunch section
-              const extras = category.id === 'brunch' ? brunchExtrasItems : undefined;
-              
-              return (
-                <MenuSection
-                  key={category.id}
-                  category={category}
-                  dbCategory={dbCategory}
-                  items={items}
-                  extrasItems={extras}
-                  onInView={handleCategoryInView}
-                  onItemClick={handleItemClick}
-                />
-              );
-            })}
+            {(() => {
+              // The first section that actually has items is above the fold — its
+              // first cards load eagerly so they're visible without waiting.
+              const firstSectionId = categories.find((c) => itemsByCategory.has(c.id))?.id;
+              return categories.map((category) => {
+                const items = itemsByCategory.get(category.id);
+                if (!items) return null;
+
+                // Find the corresponding DB category for availability info
+                const dbCategory = dbCategories.find(c => c.id === category.id);
+
+                // Pass extras to brunch section
+                const extras = category.id === 'brunch' ? brunchExtrasItems : undefined;
+
+                return (
+                  <MenuSection
+                    key={category.id}
+                    category={category}
+                    dbCategory={dbCategory}
+                    items={items}
+                    extrasItems={extras}
+                    onInView={handleCategoryInView}
+                    onItemClick={handleItemClick}
+                    firstSection={category.id === firstSectionId}
+                  />
+                );
+              });
+            })()}
           </div>
         )}
       </main>

@@ -34,9 +34,11 @@ interface MenuSectionProps {
   extrasItems?: MenuItemType[];
   onInView: (categoryId: string) => void;
   onItemClick: (item: MenuItemType) => void;
+  // The first (above-the-fold) section eager-loads its first cards' images.
+  firstSection?: boolean;
 }
 
-export function MenuSection({ category, dbCategory, items, extrasItems, onInView, onItemClick }: MenuSectionProps) {
+export function MenuSection({ category, dbCategory, items, extrasItems, onInView, onItemClick, firstSection = false }: MenuSectionProps) {
   const ref = useRef<HTMLElement>(null);
   
   const availability = dbCategory 
@@ -173,11 +175,12 @@ export function MenuSection({ category, dbCategory, items, extrasItems, onInView
       {/* Items Grid */}
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 ${!availability.isAvailable ? 'pointer-events-none' : ''}`}>
         {items.map((item, index) => (
-          <MenuItem 
-            key={item.id} 
-            item={item} 
-            index={index} 
+          <MenuItem
+            key={item.id}
+            item={item}
+            index={index}
             onClick={() => onItemClick(item)}
+            priority={firstSection && index < 6}
           />
         ))}
       </div>
