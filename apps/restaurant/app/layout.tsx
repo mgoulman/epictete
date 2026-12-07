@@ -255,6 +255,15 @@ export default function RootLayout({
     <html lang="fr" suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
+        {/* Set the theme class before first paint so there's no flash of the
+            wrong theme. Must run before the body renders; the ThemeProvider
+            (which now server-renders its children) adopts the same value on
+            mount. Keep the defaults in sync with <ThemeProvider> below. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k="epictete-theme";var s=localStorage.getItem(k);var p=window.matchMedia("(prefers-color-scheme: dark)").matches;var t=s||"dark";var d=t==="dark"||(t==="system"&&p);document.documentElement.classList.remove("light","dark");document.documentElement.classList.add(d?"dark":"light");}catch(e){document.documentElement.classList.add("dark");}})();`,
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
