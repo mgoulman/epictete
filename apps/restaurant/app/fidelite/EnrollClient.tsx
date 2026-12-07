@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
@@ -35,7 +35,8 @@ export function EnrollClient() {
   const [telErr, setTelErr] = useState(false);
   const [serverErr, setServerErr] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [pageUrl] = useState(() => (typeof window !== "undefined" ? window.location.href.split("?")[0] : ""));
+  const [pageUrl, setPageUrl] = useState("");
+  useEffect(() => { setPageUrl(window.location.href.split("?")[0]); }, []);
 
   const telValid = isValidMoroccanPhone(tel);
   const canSubmit = prenom.trim().length > 0 && telValid && consentCard && !busy;
