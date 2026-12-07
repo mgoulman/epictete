@@ -80,7 +80,6 @@ export function EnrollClient() {
     { icon: Medal, name: l.argentName, desc: l.argentDesc },
     { icon: Crown, name: l.orName, desc: l.orDesc },
   ];
-  const scrollToForm = () => document.getElementById("adhesion")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const input = "w-full rounded-md border bg-card px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent";
   const primaryBtn = "bg-accent text-accent-foreground hover:bg-accent-hover";
 
@@ -107,8 +106,8 @@ export function EnrollClient() {
             </motion.h1>
             <motion.p {...fade(0.16)} className="mx-auto mt-4 max-w-sm text-base italic text-muted-foreground">{l.lede}</motion.p>
             <motion.div {...fade(0.24)} className="mt-8">
-              <Button variant="primary" size="lg" onClick={scrollToForm} className={`w-full ${primaryBtn}`}>
-                {d.joinCta} <ArrowRight size={18} />
+              <Button asChild variant="primary" size="lg" className={`w-full ${primaryBtn}`}>
+                <a href="#adhesion">{d.joinCta} <ArrowRight size={18} /></a>
               </Button>
               <p className="mt-3 text-xs text-muted-foreground">{l.majeurs}</p>
             </motion.div>
@@ -181,7 +180,7 @@ export function EnrollClient() {
           </motion.section>
 
           {/* enroll form */}
-          <section id="adhesion" className="pt-12">
+          <section id="adhesion" className="scroll-mt-6 pt-12">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">{f.eyebrow}</p>
             <h2 className="mt-2 font-heading text-2xl text-foreground">{f.title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{f.subtitle}</p>
