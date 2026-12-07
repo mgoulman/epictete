@@ -1,10 +1,11 @@
 "use client";
 
+import Image from "next/image";
+import { Gift, Coffee, Check, QrCode } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { LoyaltyCard as LoyaltyCardData, LoyaltyReward } from "@/lib/loyalty";
-import { TierSeal } from "./TierSeal";
+import { TierIcon } from "./TierIcon";
 import { QrImage } from "./QrImage";
-import styles from "../loyalty.module.css";
 
 const nf = new Intl.NumberFormat("fr-FR");
 const fmt = (n: number) => nf.format(Math.max(0, Math.round(n)));
@@ -16,16 +17,25 @@ function isWelcome(r: LoyaltyReward): boolean {
   return /bienvenue|caf/i.test(r.label);
 }
 
+function Bar({ pct, near }: { pct: number; near: boolean }) {
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-secondary">
+      <div
+        className={`h-full rounded-full transition-[width] duration-700 ease-smooth ${near ? "bg-accent" : "bg-muted-foreground/50"}`}
+        style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
+      />
+    </div>
+  );
+}
+
 export function LoyaltyCard({
   card,
   cardUrl,
-  reveal,
   rewardMood,
   isEmpty,
 }: {
   card: LoyaltyCardData;
   cardUrl: string;
-  reveal: boolean;
   rewardMood: boolean;
   isEmpty: boolean;
 }) {
@@ -41,22 +51,19 @@ export function LoyaltyCard({
     return next || "";
   };
 
-  // nearer path (contract: pct is the nearer of the two; recompute per path to
-  // know which meter to highlight gold).
   const vFrac = p.visits.target > 0 ? p.visits.current / p.visits.target : 1;
   const sFrac = p.spend.target > 0 ? p.spend.current / p.spend.target : 1;
   const visitsNearer = vFrac >= sFrac;
   const remV = Math.max(0, p.visits.target - p.visits.current);
   const remS = Math.max(0, p.spend.target - p.spend.current);
   const visiteWord = remV > 1 ? c.visiteMany : c.visiteOne;
-
   const hasRedeemed = card.rewards.some((r) => r.redeemed);
   const qrValue = card.qr_payload || cardUrl;
 
   function RewardPanel({ reward }: { reward: LoyaltyReward }) {
     const welcome = isWelcome(reward);
     const state = reward.redeemed ? "redeemed" : reward.claimable ? "available" : "locked";
-    const cls = `${styles.reward} ${state === "available" ? styles.available : ""} ${state === "redeemed" ? styles.redeemed : ""}`;
+    const Icon = welcome ? Coffee : Gift;
 
     let eyebrow = rw.genericEyebrow;
     if (state === "available") eyebrow = welcome ? rw.welcomeEyebrow : rw.genericEyebrow;
@@ -68,137 +75,165 @@ export function LoyaltyCard({
       .replace("{label}", reward.label.charAt(0).toLowerCase() + reward.label.slice(1))
       .replace("{points}", fmt(remaining))
       .replace("{unit}", unit);
-    const lockedPct = reward.required_points > 0 ? Math.min(100, (card.points / reward.required_points) * 100) : 0;
+    const lockedPct = reward.required_points > 0 ? (card.points / reward.required_points) * 100 : 0;
+
+    const base = "rounded-lg border p-4";
+    const tone =
+      state === "available"
+        ? "border-accent/60 bg-accent/10"
+        : state === "redeemed"
+          ? "border-border bg-secondary/40 opacity-70"
+          : "border-border bg-secondary/30";
 
     return (
-      <div className={cls.trim()}>
-        {state === "redeemed" && (
-          <span className={styles.stamp} aria-hidden="true">
-            {rw.stamp}
+      <div className={`${base} ${tone}`}>
+        <div className="flex items-start gap-3">
+          <span
+            className={`flex h-9 w-9 flex-none items-center justify-center rounded-full ${
+              state === "available" ? "bg-accent text-accent-foreground" : "bg-accent/15 text-accent"
+            }`}
+          >
+            {state === "redeemed" ? <Check size={17} /> : <Icon size={17} />}
           </span>
-        )}
-        <p className={styles.eyebrow}>{eyebrow}</p>
-        {state === "available" && (
-          <>
-            <h3>{welcome ? rw.welcomeTitle : rw.availableTitle}</h3>
-            <p>{welcome ? rw.welcomeBody : rw.availableBody}</p>
-          </>
-        )}
-        {state === "locked" && (
-          <>
-            <h3>{reward.label}</h3>
-            <p>{lockedBody}</p>
-            <div className={styles.prog}>
-              {card.points > 0 && (
-                <div className={styles.meterTop}>
-                  <span className={styles.meterK}>{c.pointsLabel}</span>
-                  <span className={`${styles.meterV} ${styles.num}`}>
-                    {fmt(card.points)} / {fmt(reward.required_points)}
-                  </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{eyebrow}</p>
+            {state === "available" && (
+              <>
+                <h3 className={`mt-1 font-heading text-base ${welcome ? "text-foreground" : "text-accent"}`}>
+                  {welcome ? rw.welcomeTitle : rw.availableTitle}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">{welcome ? rw.welcomeBody : rw.availableBody}</p>
+              </>
+            )}
+            {state === "locked" && (
+              <>
+                <h3 className="mt-1 font-heading text-base text-foreground">{reward.label}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{lockedBody}</p>
+                <div className="mt-3">
+                  {card.points > 0 && (
+                    <div className="mb-1.5 flex items-baseline justify-between text-xs text-muted-foreground">
+                      <span className="uppercase tracking-[0.14em]">{c.pointsLabel}</span>
+                      <span className="tabular-nums text-foreground">
+                        {fmt(card.points)} / {fmt(reward.required_points)}
+                      </span>
+                    </div>
+                  )}
+                  <Bar pct={lockedPct} near />
                 </div>
-              )}
-              <div className={styles.flutes}>
-                <div className={styles.fill} style={{ width: `${lockedPct}%` }} />
+              </>
+            )}
+            {state === "redeemed" && (
+              <div className="mt-1 flex items-center gap-2">
+                <h3 className="font-heading text-base text-muted-foreground">
+                  {welcome ? rw.redeemedWelcome : rw.redeemedDessert}
+                </h3>
               </div>
-            </div>
-          </>
-        )}
-        {state === "redeemed" && <h3>{welcome ? rw.redeemedWelcome : rw.redeemedDessert}</h3>}
+            )}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={styles.cardStage}>
-      <article className={`${styles.card} ${reveal ? styles.reveal : ""}`} aria-label="Carte de fidelite Epictete">
-        <div className={styles.frame} />
-        <span className={`${styles.corner} ${styles.tl}`} />
-        <span className={`${styles.corner} ${styles.tr}`} />
-        <span className={`${styles.corner} ${styles.bl}`} />
-        <span className={`${styles.corner} ${styles.br}`} />
-        <div className={styles.cardInner}>
-          <div className={styles.cardHead}>
-            <div>
-              <div className={styles.cardBrand}>{t.loyalty.common.brand}</div>
-              <div className={styles.cardSub}>{c.sub}</div>
-              <div className={styles.cardHello}>{c.hello.replace("{name}", card.partner.first_name)}</div>
-              <div className={`${styles.cardPhone} ${styles.num}`}>{card.partner.phone_masked}</div>
+    <article className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
+      {/* header band — olive gradient, cream text */}
+      <div className="relative px-5 pt-5 pb-5" style={{ backgroundImage: "var(--gradient-hero)" }}>
+        <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "var(--gradient-hero-sheen)" }} />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Image src="/logos/logo-icon.png" alt="Epictete" width={28} height={28} className="h-7 w-7 rounded-full" />
+              <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/60">{c.sub}</span>
             </div>
-            <div className={styles.tierMark}>
-              <TierSeal tier={card.tier} />
-              <div className={styles.tierLabel}>{card.tier_label}</div>
-            </div>
+            <p className="mt-3 font-heading text-xl text-white">{c.hello.replace("{name}", card.partner.first_name)}</p>
+            <p className="mt-0.5 text-xs tracking-wide text-white/55 tabular-nums">{card.partner.phone_masked}</p>
           </div>
-
-          <div className={styles.frieze} aria-hidden="true">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <i key={i} />
-            ))}
-          </div>
-
-          {p.next_tier === null ? (
-            <p className={styles.palierMax}>
-              {c.palierMaxOr.split("{tier}").map((seg, i) =>
-                i === 0 ? seg : <span key={i}><span className={styles.gold}>{card.tier_label}</span>{seg}</span>,
-              )}
-            </p>
-          ) : (
-            <>
-              <p className={styles.meterSentence}>
-                {c.meterPrefix} <span className={styles.gold}>{fmt(remV)} {visiteWord}</span> {c.meterOu}{" "}
-                <span className={styles.gold}>{fmt(remS)} {c.dh}</span> {c.meterPour} {tierArticle(p.next_tier)}.
-              </p>
-
-              <div className={`${styles.meter} ${visitsNearer ? styles.near : styles.far}`}>
-                <div className={styles.meterTop}>
-                  <span className={styles.meterK}>
-                    {c.visitsLabel}
-                    {visitsNearer && <span className={styles.tagNear}>{c.nearTag}</span>}
-                  </span>
-                  <span className={`${styles.meterV} ${styles.num}`}>
-                    {p.visits.current} / {p.visits.target}
-                  </span>
-                </div>
-                <div className={styles.arcade}>
-                  {Array.from({ length: Math.max(p.visits.target, 1) }).map((_, i) => (
-                    <span key={i} className={`${styles.arch} ${i < p.visits.current ? styles.lit : ""}`} />
-                  ))}
-                </div>
-              </div>
-
-              <div className={`${styles.meter} ${!visitsNearer ? styles.near : styles.far}`}>
-                <div className={styles.meterTop}>
-                  <span className={styles.meterK}>
-                    {c.montantLabel}
-                    {!visitsNearer && <span className={styles.tagNear}>{c.nearTag}</span>}
-                  </span>
-                  <span className={`${styles.meterV} ${styles.num}`}>
-                    {fmt(p.spend.current)} / {fmt(p.spend.target)} {c.dh}
-                  </span>
-                </div>
-                <div className={styles.flutes}>
-                  <div
-                    className={styles.fill}
-                    style={{ width: `${p.spend.target > 0 ? Math.min(100, (p.spend.current / p.spend.target) * 100) : 0}%` }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {card.rewards.map((reward, i) => (
-            <RewardPanel key={reward.id ?? i} reward={reward} />
-          ))}
-
-          <div className={styles.qrBlock}>
-            <div className={styles.qrFrame}>
-              <QrImage value={qrValue} label="QR code de votre carte" />
-            </div>
-            {card.code ? <div className={`${styles.qrCode} ${styles.num}`}>{card.code}</div> : null}
-            <p className={styles.qrHint}>{rewardMood ? c.qrHintReward : c.qrHint}</p>
+          <div className="flex flex-none flex-col items-center gap-1.5">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white">
+              <TierIcon tier={card.tier} size={22} />
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white">{card.tier_label}</span>
           </div>
         </div>
-      </article>
-    </div>
+      </div>
+
+      {/* body */}
+      <div className="space-y-5 px-5 py-5">
+        {p.next_tier === null ? (
+          <p className="font-heading text-lg leading-snug text-foreground">
+            {c.palierMaxOr.split("{tier}").map((seg, i) =>
+              i === 0 ? (
+                seg
+              ) : (
+                <span key={i}>
+                  <span className="text-accent">{card.tier_label}</span>
+                  {seg}
+                </span>
+              ),
+            )}
+          </p>
+        ) : (
+          <>
+            <p className="font-heading text-lg leading-snug text-foreground">
+              {c.meterPrefix} <span className="text-accent">{fmt(remV)} {visiteWord}</span> {c.meterOu}{" "}
+              <span className="text-accent">{fmt(remS)} {c.dh}</span> {c.meterPour} {tierArticle(p.next_tier)}.
+            </p>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-2 uppercase tracking-[0.14em] text-muted-foreground">
+                  {c.visitsLabel}
+                  {visitsNearer && (
+                    <span className="rounded-full border border-accent/50 px-2 py-0.5 text-[9px] tracking-[0.1em] text-accent">
+                      {c.nearTag}
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {p.visits.current} / {p.visits.target}
+                </span>
+              </div>
+              <Bar pct={p.visits.target > 0 ? (p.visits.current / p.visits.target) * 100 : 0} near={visitsNearer} />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-2 uppercase tracking-[0.14em] text-muted-foreground">
+                  {c.montantLabel}
+                  {!visitsNearer && (
+                    <span className="rounded-full border border-accent/50 px-2 py-0.5 text-[9px] tracking-[0.1em] text-accent">
+                      {c.nearTag}
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums text-foreground">
+                  {fmt(p.spend.current)} / {fmt(p.spend.target)} {c.dh}
+                </span>
+              </div>
+              <Bar pct={p.spend.target > 0 ? (p.spend.current / p.spend.target) * 100 : 0} near={!visitsNearer} />
+            </div>
+          </>
+        )}
+
+        {card.rewards.map((reward, i) => (
+          <RewardPanel key={reward.id ?? i} reward={reward} />
+        ))}
+      </div>
+
+      {/* QR footer */}
+      <div className="border-t border-border px-5 py-5 text-center">
+        <div className="inline-flex items-center justify-center rounded-lg bg-white p-3 shadow-sm">
+          <QrImage value={qrValue} label="QR code de votre carte" />
+        </div>
+        {card.code ? (
+          <div className="mt-3 font-heading text-base tracking-[0.24em] text-foreground tabular-nums">{card.code}</div>
+        ) : null}
+        <p className="mx-auto mt-2 flex max-w-[32ch] items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <QrCode size={13} className="flex-none text-accent" />
+          {rewardMood ? c.qrHintReward : c.qrHint}
+        </p>
+      </div>
+    </article>
   );
 }

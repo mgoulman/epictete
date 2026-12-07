@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Image from "next/image";
+import { motion } from "framer-motion";
+import { BadgeCheck } from "lucide-react";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import type { LoyaltyCard as LoyaltyCardData } from "@/lib/loyalty";
 import { LoyaltyCard } from "../components/LoyaltyCard";
 import { A2HSPrompt } from "../components/A2HSPrompt";
 import { CardSkeleton, InvalidState, NetworkState, RetrieveForm } from "../components/CardStates";
-import styles from "../loyalty.module.css";
 
 type Status = "loading" | "ready" | "invalid" | "network" | "retrieve";
-
 type Mood = "welcome" | "reward" | "redeemed" | "progress";
 
 function moodOf(card: LoyaltyCardData): Mood {
@@ -21,19 +22,16 @@ function moodOf(card: LoyaltyCardData): Mood {
   return "progress";
 }
 
-// Module-level so its identity is stable across renders (an inline component
-// would remount its children every render, replaying animations / losing state).
 function Shell({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   return (
-    <main className={styles.view}>
-      <header className={styles.masthead}>
-        <span className={styles.wordmark}>{t.loyalty.common.brand}</span>
-        <span className={styles.site}>{t.loyalty.common.circle}</span>
-      </header>
-      <div className={styles.rule} />
-      {children}
-    </main>
+    <div className="dark">
+      <main className="min-h-svh bg-background text-foreground">
+        <header className="flex items-center justify-center border-b border-border py-4">
+          <Image src="/logos/Logo-full-no-bg.png" alt="Epictete" width={132} height={34} className="h-7 w-auto opacity-90" priority />
+        </header>
+        <div className="mx-auto w-full max-w-md px-4 pb-12 pt-5">{children}</div>
+      </main>
+    </div>
   );
 }
 
@@ -47,14 +45,11 @@ export function CardClient({ token }: { token: string }) {
   const [showExisting] = useState(search.get("existing") === "1");
   const [cardUrl] = useState(() => (typeof window !== "undefined" ? window.location.href.split("?")[0] : ""));
 
-  // Never setState synchronously — only after the await — so it is safe to call
-  // from an effect. Callers that want the skeleton set status="loading" first.
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/loyalty/card?token=${encodeURIComponent(token)}`, { cache: "no-store" });
       if (res.ok) {
-        const data = (await res.json()) as LoyaltyCardData;
-        setCard(data);
+        setCard((await res.json()) as LoyaltyCardData);
         setStatus("ready");
         return;
       }
@@ -62,7 +57,6 @@ export function CardClient({ token }: { token: string }) {
         setStatus("invalid");
         return;
       }
-      // 429 / 5xx / 503 -> retryable network state (unless we already show a card)
       setStatus((prev) => (prev === "ready" ? "ready" : "network"));
     } catch {
       setStatus((prev) => (prev === "ready" ? "ready" : "network"));
@@ -71,15 +65,13 @@ export function CardClient({ token }: { token: string }) {
 
   useEffect(() => {
     if (isRetrieveEntry) return;
-    // Legitimate external-system sync (fetch the card on mount). load() only
-    // setStates after the await, so there is no synchronous cascading render;
-    // the initial status is already "loading" (skeleton shows meanwhile).
+    // Legitimate external-system sync; load() only setStates after the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load, isRetrieveEntry]);
 
-  // Refetch when the tab/app becomes visible again, so the card flips live after
-  // the till accrues or redeems. Silent: keeps the current card, no skeleton.
+  // Refetch when the tab/app becomes visible again (card flips live after the
+  // till accrues or redeems). Keeps the current card, no skeleton flash.
   useEffect(() => {
     if (isRetrieveEntry) return;
     const onVis = () => {
@@ -96,40 +88,40 @@ export function CardClient({ token }: { token: string }) {
   if (!card) return <Shell><CardSkeleton /></Shell>;
 
   const mood = moodOf(card);
-
   const header =
     mood === "welcome"
-      ? { eyebrow: c.welcomeEyebrow, title: c.welcomeTitle, sub: c.welcomeSub, gold: false }
+      ? { eyebrow: c.welcomeEyebrow, title: c.welcomeTitle, sub: c.welcomeSub, accent: false }
       : mood === "reward"
-        ? { eyebrow: c.momentEyebrow, title: c.moment, sub: "", gold: true }
-        : { eyebrow: c.title, title: "", sub: "", gold: false };
-
+        ? { eyebrow: c.momentEyebrow, title: c.moment, sub: "", accent: true }
+        : { eyebrow: c.title, title: "", sub: "", accent: false };
   const foot =
     mood === "welcome" ? c.footEmpty : mood === "reward" ? c.footReward : mood === "redeemed" ? c.footRedeemed : c.footProgress;
 
   return (
     <Shell>
       {showExisting && (
-        <p className={styles.eyebrow} style={{ marginTop: 18, color: "var(--gold)" }} role="status">
+        <p className="mb-3 flex items-center gap-2 rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-accent" role="status">
+          <BadgeCheck size={16} className="flex-none" />
           {c.alreadyMember}
         </p>
       )}
-      <p className={styles.eyebrow} style={{ marginTop: 20 }}>{header.eyebrow}</p>
+      <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">{header.eyebrow}</p>
       {header.title ? (
-        <h1 style={{ color: header.gold ? "var(--gold)" : "var(--cream)", fontSize: "var(--t-xl)", margin: "8px 0 4px" }}>
-          {header.title}
-        </h1>
+        <h1 className={`mt-2 font-heading text-2xl ${header.accent ? "text-accent" : "text-foreground"}`}>{header.title}</h1>
       ) : null}
-      {header.sub ? (
-        <p className={styles.muted} style={{ fontSize: "var(--t-sm)", margin: "0 0 6px" }}>{header.sub}</p>
-      ) : null}
+      {header.sub ? <p className="mt-1 text-sm text-muted-foreground">{header.sub}</p> : null}
 
-      {/* reveal plays once on mount; the card stays mounted across silent
-          refetches, so the animation does not replay on live updates. */}
-      <LoyaltyCard card={card} cardUrl={cardUrl} reveal rewardMood={mood === "reward"} isEmpty={mood === "welcome"} />
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
+        className="mt-4"
+      >
+        <LoyaltyCard card={card} cardUrl={cardUrl} rewardMood={mood === "reward"} isEmpty={mood === "welcome"} />
+      </motion.div>
 
       <A2HSPrompt />
-      <p className={`${styles.foot} ${styles.center}`}>{foot}</p>
+      <p className="mt-6 text-center text-xs text-muted-foreground">{foot}</p>
     </Shell>
   );
 }
